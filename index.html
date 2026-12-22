@@ -30,12 +30,24 @@ input[type=text],input[type=password],textarea{font:700 20px 'Noto Sans KR';padd
 textarea{font:16px 'Noto Sans KR';min-height:200px}
 label.opt{display:flex;align-items:center;gap:8px;font-size:16px;padding:4px 0}
 .seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;flex-wrap:wrap}
-.seg button{border:none;background:#fff;padding:8px 14px;font:400 17px 'Jua','Noto Sans KR',sans-serif;cursor:pointer;border-right:2px solid var(--ink)}
+.seg button{border:none;background:#fff;padding:10px 18px;font:400 20px 'Jua','Noto Sans KR',sans-serif;cursor:pointer;border-right:2px solid var(--ink)}
 .seg button:last-child{border-right:none}
-.seg button.on{background:var(--ink);color:#fff}
+.seg button.on{background:#ffd23f;color:var(--ink);box-shadow:inset 0 -3px 0 rgba(34,25,15,.25)}
 .note{font-size:15px;color:var(--soft)}
 #app > .note, #app > p.note{color:#cdb79a}
 .panel{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:16px 18px}
+.form{max-width:640px;margin:20px auto;padding:24px 26px}
+.form h2{font-size:34px}
+.lab{font:400 22px 'Jua','Noto Sans KR',sans-serif;margin-top:20px}
+.lab .note{font-family:'Noto Sans KR',sans-serif}
+.form .btn{font-size:22px;padding:13px 26px}
+/* 그림 고르기 카드 */
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.cards button{flex:1 1 150px;border:3px solid var(--ink);background:#fff;border-radius:8px;padding:10px 8px 12px;cursor:pointer;font:400 22px 'Jua','Noto Sans KR',sans-serif;color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.cards button canvas{display:block;margin:0 auto 6px}
+.cards button small{display:block;font:400 15px 'Noto Sans KR',sans-serif;color:var(--soft);margin-top:2px}
+.cards button.on{background:#ffd23f}
+.cards button.on small{color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:6px;font:400 18px 'Jua','Noto Sans KR',sans-serif;z-index:30}
 .bad{border-color:#c0392b !important;background:#fdecea !important}
 .warnmsg{color:#c0392b;font-weight:700;margin-top:6px;font-size:15px}
@@ -977,6 +989,29 @@ function titleScene(){
 }
 function needFb(){ if(db) return true; modal(`<h2>온라인 설정이 필요해요</h2><p>파일 맨 위 FIREBASE_CONFIG를 확인해 주세요.</p><div class="row mt"><button class="btn" onclick="closeModal()">닫기</button></div>`); return false; }
 const seg = (id, opts, cur) => `<div class="seg mt" id="${id}">${opts.map(([v,t]) => `<button data-v="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
+// 그림이 있는 큰 고르기 (판 종류·어려움)
+const cardSeg = (id, opts, cur) => `<div class="cards" id="${id}">${opts.map(([v,t,sub,pic]) => `<button data-v="${v}" class="${String(cur)===String(v)?'on':''}"><canvas data-pic="${pic}" width="150" height="86"></canvas>${t}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+function drawPics(root){
+  (root || document).querySelectorAll('canvas[data-pic]').forEach(cv => {
+    const k = cv.dataset.pic, ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height);
+    if(k === '2d'){   // 평면 퍼즐 판에 조각이 들어간 모습
+      const c = 16, ox = 23, oy = 11, P = [['L4',[0,0]],['O4',[2,1]],['I3',[4,0]]];
+      const cells = []; P.forEach(([p,[x0,y0]]) => P2[p].forEach(([x,y]) => cells.push([x0+x, y0+y, p])));
+      cells.forEach(([x,y]) => { ctx.fillStyle = '#efe2c4'; ctx.fillRect(ox + x*c - 2, oy + y*c - 2, c + 4, c + 4); });
+      cells.forEach(([x,y,p]) => { ctx.fillStyle = COLORS[p]; ctx.fillRect(ox + x*c + 1, oy + y*c + 1, c - 2, c - 2); ctx.strokeStyle = '#22190f'; ctx.lineWidth = 1; ctx.strokeRect(ox + x*c + 1.5, oy + y*c + 1.5, c - 3, c - 3); });
+    } else if(k === '3d'){   // 2층으로 쌓인 입체 조각
+      const cubes = [];
+      [['L4',0,0,0],['O4',2,0,0]].forEach(([p,x0,y0,z0]) => P2[p].forEach(([x,y]) => cubes.push({ x:x0+x, y:y0+y, z:z0, color:COLORS[p] })));
+      [[0,0],[1,0],[0,1]].forEach(([x,y]) => cubes.push({ x, y, z:1, color:COLORS.T4 || '#8e5bb5' }));
+      drawIso(cv, [], cubes, 0);
+    } else if(k === 'n3' || k === 'n4'){   // 조각 3개 / 4개
+      const list = k === 'n3' ? ['L4','O4','I3'] : ['L4','O4','I3','T4'], c = 11;
+      let x0 = k === 'n3' ? 16 : 6;
+      list.forEach(p => { const sh = P2[p], w = Math.max(...sh.map(q => q[0])) + 1, h = Math.max(...sh.map(q => q[1])) + 1, y0 = (cv.height - h*c) / 2;
+        sh.forEach(([x,y]) => { ctx.fillStyle = COLORS[p]; ctx.fillRect(x0 + x*c, y0 + y*c, c - 1, c - 1); }); x0 += w*c + 9; });
+    }
+  });
+}
 function bindSeg(id, fn){ document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }); }
 
 /* ================= 혼자 연습 ================= */
@@ -984,11 +1019,12 @@ let solo = null;
 function soloForm(){
   leaveListeners(); stopRoomList(); stopMonitor();
   const st = { mode:'2d', diff:'easy' };
-  $app.innerHTML = `<div class="panel" style="max-width:520px;margin:20px auto">
+  $app.innerHTML = `<div class="panel form">
     <h2>혼자 연습하기</h2>
-    <div class="mt"><b>판</b></div>${seg('sM', [['2d','평면 (2D)'],['3d','입체 (3D)']], '2d')}
-    <div class="mt"><b>어려움</b></div>${seg('sD', [['easy','쉬움 · 조각 3개'],['hard','어려움 · 조각 4개']], 'easy')}
+    <div class="lab">판</div>${cardSeg('sM', MODE_CARDS, '2d')}
+    <div class="lab">어려움</div>${cardSeg('sD', DIFF_CARDS, 'easy')}
     <div class="row mt2"><button class="btn dark" id="sGo">시작</button><button class="btn" onclick="home()">뒤로</button></div></div>`;
+  drawPics($app);
   bindSeg('sM', v => st.mode = v); bindSeg('sD', v => st.diff = v);
   document.getElementById('sGo').onclick = () => { solo = { mode:st.mode, diff:st.diff, solved:0, t0:0 }; soloNext(); };
 }
@@ -1029,21 +1065,23 @@ function layersPicture(P, place){
 
 /* ================= 방 만들기 · 들어가기 ================= */
 function settingsFields(st){
-  return `<div class="mt2"><b>판</b></div>${seg('fM', [['2d','평면 (2D)'],['3d','입체 (3D)']], st.mode)}
-    <div class="mt"><b>어려움</b></div>${seg('fD', [['easy','쉬움 · 조각 3개'],['hard','어려움 · 조각 4개']], st.diff)}
-    <div class="mt"><b>한 라운드 시간</b></div>${seg('fT', [[60,'60초'],[90,'90초'],[120,'120초'],[180,'180초']], st.time)}
-    <div class="mt"><b>라운드 수</b></div>${seg('fR', [[5,'5판'],[9,'9판'],[12,'12판']], st.rounds)}`;
+  return `<div class="lab">판</div>${cardSeg('fM', MODE_CARDS, st.mode)}
+    <div class="lab">어려움</div>${cardSeg('fD', DIFF_CARDS, st.diff)}
+    <div class="lab">한 라운드 시간</div>${seg('fT', [[60,'60초'],[90,'90초'],[120,'120초'],[180,'180초']], st.time)}
+    <div class="lab">라운드 수</div>${seg('fR', [[5,'5판'],[9,'9판'],[12,'12판']], st.rounds)}`;
 }
-function bindSettings(st){ bindSeg('fM', v => { st.mode = v; }); bindSeg('fD', v => st.diff = v); bindSeg('fT', v => st.time = +v); bindSeg('fR', v => st.rounds = +v); }
+const MODE_CARDS = [['2d','평면 (2D)','모양을 빈틈없이 채우기','2d'],['3d','입체 (3D)','2층 높이로 꽉 채우기','3d']];
+const DIFF_CARDS = [['easy','쉬움','조각 3개','n3'],['hard','어려움','조각 4개','n4']];
+function bindSettings(st){ drawPics(document); bindSeg('fM', v => { st.mode = v; }); bindSeg('fD', v => st.diff = v); bindSeg('fT', v => st.time = +v); bindSeg('fR', v => st.rounds = +v); }
 function createForm(){
   if(!needFb()) return;
   const st = { viewer:true, title:'', name:'', mode:'2d', diff:'easy', time:90, rounds:9 };
   const draw = () => {
-    $app.innerHTML = `<div class="panel" style="max-width:560px;margin:20px auto">
+    $app.innerHTML = `<div class="panel form">
       <h2>방 만들기</h2>
-      <div class="mt"><b>방 이름</b> <span class="note">(비워 두면 방 코드로 표시)</span></div>
+      <div class="lab">방 이름 <span class="note">(비워 두면 방 코드로 표시)</span></div>
       <div class="mt"><input type="text" id="cTitle" maxlength="12" placeholder="예: 1모둠" value="${esc(st.title)}"></div>
-      <div class="mt"><b>이 기기는</b></div>
+      <div class="lab">이 기기는</div>
       <div class="seg mt" id="sgV"><button class="${st.viewer?'on':''}" data-v="1">진행만 (전자칠판)</button><button class="${!st.viewer?'on':''}" data-v="0">나도 참여</button></div>
       <div class="mt" style="display:${st.viewer?'none':'block'}"><input type="text" id="cName" maxlength="8" placeholder="내 이름" value="${esc(st.name)}"></div>
       ${settingsFields(st)}
@@ -1103,8 +1141,6 @@ function joinForm(){
     <div class="mt"><input type="text" id="jName" maxlength="8" placeholder="내 이름"></div>
     <div class="row mt2"><button class="btn dark" id="jGo">들어가기</button><button class="btn" onclick="home()">뒤로</button></div>
     <p class="note mt">게임 중에 화면이 꺼졌다면, 같은 방 코드와 같은 이름으로 들어오면 이어서 할 수 있어요.</p>
-    <div class="mt2"><b>열려 있는 방</b> <span class="note">(누르면 코드가 들어가요)</span></div>
-    <div id="roomList" class="mt"><div class="note">불러오는 중…</div></div>
   </div>`;
   const jn = document.getElementById('jName'), jg = document.getElementById('jGo');
   jg.onclick = () => joinRoom(document.getElementById('jCode').value, jn.value);
@@ -1115,14 +1151,7 @@ function joinForm(){
     if(/^[A-Z0-9]{4}$/.test(c)){ const b = (await db.ref(`${NODE}/${c}/s/ban`).once('value')).val(); pendingBan = arr(b); } else pendingBan = [];
     jn._chk();
   });
-  stopRoomList(); listRef = db.ref(LIST);
-  listRef.on('value', snap => {
-    const box = document.getElementById('roomList'); if(!box){ stopRoomList(); return; }
-    const all = snap.val() || {}, cut = now() - ROOM_LIST_HOURS * 3600e3;
-    const rows = Object.keys(all).filter(c => all[c].phase === 'lobby' && (all[c].created||0) > cut).sort((a,b) => (all[b].created||0) - (all[a].created||0));
-    box.innerHTML = rows.length ? rows.map(c => { const r = all[c], full = (r.n||0) >= MAX_P; return `<div class="roomrow ${r.locked||full?'off':''}" data-code="${c}"><span class="rc">${c}</span><span class="rt">${esc(clean(r.title||('방 '+c)))}</span><span class="note">${r.n||0}/${MAX_P}명${r.locked?' · 잠김':full?' · 가득 참':''}</span></div>`; }).join('') : '<div class="note">지금 열려 있는 방이 없어요</div>';
-    box.querySelectorAll('.roomrow:not(.off)').forEach(el => el.onclick = () => { const jc = document.getElementById('jCode'); jc.value = el.dataset.code; jc.dispatchEvent(new Event('input')); jn.focus(); });
-  });
+  // 다른 선생님 방이 보이지 않도록 열려 있는 방 목록은 보여 주지 않아요 (방 코드·QR·주소로만 들어가기)
 }
 async function joinRoom(code, name){
   code = (code||'').trim().toUpperCase(); name = (name||'').trim().slice(0,8);
@@ -1270,7 +1299,7 @@ function buildLobby(){
     <div class="mt">${n ? chipsHTML() : '<span class="note">아직 아무도 없어요</span>'}</div>
     <div class="row mt2">${host ? `<button class="btn dark" onclick="startGame()" ${n<MIN_P?'disabled':''}>게임 시작</button>` : '<b>선생님이 시작하기를 기다리는 중…</b>'}<button class="btn" onclick="showRules()">규칙</button></div>
   </div>`;
-  if(host){ bindSeg('fM', v => setRoomSetting('mode', v)); bindSeg('fD', v => setRoomSetting('diff', v)); bindSeg('fT', v => setRoomSetting('time', +v)); bindSeg('fR', v => setRoomSetting('rounds', +v)); }
+  if(host){ drawPics(document); bindSeg('fM', v => setRoomSetting('mode', v)); bindSeg('fD', v => setRoomSetting('diff', v)); bindSeg('fT', v => setRoomSetting('time', +v)); bindSeg('fR', v => setRoomSetting('rounds', +v)); }
   const q = document.getElementById('lobbyQR'); if(q) drawQR(q, roomURL(me.code), 170);
 }
 function topbar(extra){
