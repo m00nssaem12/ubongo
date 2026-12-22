@@ -511,7 +511,7 @@ function mountBoard(host, B, opts){
   const is3 = B.P.mode === '3d';
   host.innerHTML = `<div class="playarea">
     <div class="boardbox">
-      ${is3 ? `<canvas id="iso" style="width:100%;max-width:560px;margin:0 auto"></canvas>
+      ${is3 ? `<canvas id="iso" style="margin:0 auto"></canvas>
         <div class="row" style="justify-content:center;margin-top:6px"><button class="tool" id="vL">◀ 돌리기</button><button class="tool" id="vR">돌리기 ▶</button><button class="tool" id="zO">－</button><button class="tool" id="zI">＋</button><button class="tool" id="v0">처음 보기</button></div>
         <div class="note" style="text-align:center;color:var(--sand);margin-top:2px">빈 곳을 끌거나 오른쪽 버튼으로 끌면 돌아가요 · 휠로 확대 · 방향키로도 돌려요</div>
         <div class="layers"><div class="layer">1층 (바닥)<canvas id="ly0"></canvas></div><div class="layer">2층 (위)<canvas id="ly1"></canvas></div></div>` :
@@ -526,9 +526,13 @@ function mountBoard(host, B, opts){
   const tray = host.querySelector('#tray'), hold = host.querySelector('#hold');
   const cellSize = () => {
     const bw = host.querySelector('.boardbox').clientWidth - 30;
-    if(is3) return Math.max(26, Math.min(48, Math.floor((bw - 30) / 2 / B.P.w)));
-    return Math.max(30, Math.min(70, Math.floor(bw / B.P.w), Math.floor((window.innerHeight * .55) / B.P.h)));
+    if(is3) return Math.max(26, Math.min(64, Math.floor((bw - 30) / 2 / B.P.w)));
+    return Math.max(30, Math.min(120, Math.floor(bw / B.P.w), Math.floor(availH() / B.P.h)));
   };
+  // 화면에 남은 높이 (판이 화면 아래로 넘치지 않을 만큼만 크게)
+  const availH = () => { const top = host.querySelector('.boardbox').getBoundingClientRect().top + window.scrollY; return Math.max(300, window.innerHeight - Math.min(top, 160) - 50); };
+  // 받침 조각 크기
+  const trayCell = () => Math.max(16, Math.min(30, Math.floor(cellSize() * .38)));
   function redraw(){
     const used = usedKeys(B);
     // 받침
@@ -536,8 +540,8 @@ function mountBoard(host, B, opts){
     B.P.pieces.forEach(p => {
       const d = document.createElement('div'); d.className = 'pc' + (B.sel && B.sel.p === p ? ' on' : '') + (used.has(p) ? ' used' : '');
       const base = is3 ? P3[p] : P2[p];
-      if(is3){ const cv = document.createElement('canvas'); cv.width = 86; cv.height = 70; drawIso(cv, [], base.map(([x,y,z]) => ({ x, y, z, color:COLORS[p] })), 0); d.appendChild(cv); }
-      else d.appendChild(pieceCanvas2(base, COLORS[p], 16));
+      if(is3){ const k = trayCell() / 16, cv = document.createElement('canvas'); cv.width = Math.round(86 * k); cv.height = Math.round(70 * k); drawIso(cv, [], base.map(([x,y,z]) => ({ x, y, z, color:COLORS[p] })), 0); d.appendChild(cv); }
+      else d.appendChild(pieceCanvas2(base, COLORS[p], trayCell()));
       d.onclick = () => { if(B.locked) return; if(B.sel && B.sel.p === p){ B.sel = null; } else selectPiece(B, p, norm(is3 ? P3[p] : P2[p])); redraw(); };
       tray.appendChild(d);
     });
@@ -570,8 +574,10 @@ function mountBoard(host, B, opts){
     // 판
     const cell = cellSize();
     if(is3){
-      const iso = host.querySelector('#iso'); const w = Math.min(560, host.querySelector('.boardbox').clientWidth - 24);
-      iso.width = w; iso.height = Math.round(w * .7);
+      const iso = host.querySelector('#iso');
+      // 3D 판: 층별 칸 자리를 빼고 남은 높이에 맞춰 크게
+      const w = Math.max(280, Math.min(900, host.querySelector('.boardbox').clientWidth - 24, Math.floor((availH() - cell * B.P.h - 110) / .7)));
+      iso.width = w; iso.height = Math.round(w * .7); iso.style.width = w + 'px'; iso.style.height = iso.height + 'px';
       const cubes = [];
       B.place.forEach(pl => pl.c.forEach(([x,y,z]) => cubes.push({ x, y, z, color:COLORS[pl.p] })));
       if(B.ghost) B.ghost.c.forEach(([x,y,z]) => { if(z >= 0 && z <= 1) cubes.push({ x, y, z, color:COLORS[B.ghost.p], alpha:.5, bad:!B.ghost.ok }); });
@@ -709,6 +715,7 @@ function mountBoard(host, B, opts){
     ACTIVE_BOARD = B;
   } else bindCanvas(host.querySelector('#b2'), 0, 'b2');
   B.redraw = redraw;
+  let rz = null; const onRz = () => { if(!host.isConnected){ window.removeEventListener('resize', onRz); return; } clearTimeout(rz); rz = setTimeout(redraw, 120); }; window.addEventListener('resize', onRz);
   redraw();
   return B;
 }
@@ -832,7 +839,7 @@ function soloNext(){
   const P = genPuzzle(solo.mode, solo.diff);
   if(!P){ toast('퍼즐을 만들지 못했어요. 다시 눌러 주세요'); return; }
   solo.P = P; solo.t0 = Date.now(); solo.done = false;
-  $app.style.maxWidth = '1100px';
+  $app.style.maxWidth = '1500px';
   $app.innerHTML = `<div class="topbar"><div class="who">혼자 연습 · ${MODE_NAME[solo.mode]} · ${DIFF_NAME[solo.diff]}</div>
     <div class="row"><span class="note">완성 ${solo.solved}개</span><span class="timer" id="soloT">0초</span><button class="btn small" onclick="showRules()">규칙</button><button class="btn small" onclick="home()">그만하기</button></div></div><div id="bd"></div>`;
   const B = newBoard(P);
@@ -1119,7 +1126,7 @@ function buildPlay(){
   const done = S.fin[me.id];
   if(local.key !== key){
     local.key = key;
-    $app.style.maxWidth = '1100px';
+    $app.style.maxWidth = '1500px';
     $app.innerHTML = topbar(myGems()) + `<div id="bd"></div>`;
     const B = newBoard(S.puz);
     local.B = B;
