@@ -79,7 +79,11 @@ canvas{display:block;touch-action:none}
 .tray .pc.on{border-color:var(--ink)}
 .tray .pc.used{opacity:.25;pointer-events:none}
 .hold{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:8px;text-align:center}
-.hold .btns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.hold .btns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.tool[disabled]{opacity:.35;cursor:default}
+.hold .hint-now{margin-top:8px;font:400 17px 'Jua','Noto Sans KR',sans-serif;color:var(--ink)}
+.hold .howto{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px dashed var(--line);text-align:left;font-size:14px;color:var(--soft);line-height:1.6}
+.hold .howto b{color:var(--ink);margin-right:4px}
 .tool{border:2px solid var(--ink);background:#fff;border-radius:6px;padding:7px 11px;font:400 16px 'Jua','Noto Sans KR',sans-serif;cursor:pointer}
 .layers{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .layer{text-align:center;color:var(--sand);font-weight:700;font-size:14px}
@@ -532,13 +536,13 @@ function mountBoard(host, B, opts){
     <div class="boardbox">
       ${is3 ? `<canvas id="iso" style="margin:0 auto"></canvas>
         <div class="row" style="justify-content:center;margin-top:6px"><button class="tool" id="vL">◀ 돌리기</button><button class="tool" id="vR">돌리기 ▶</button><button class="tool" id="zO">－</button><button class="tool" id="zI">＋</button><button class="tool" id="v0">처음 보기</button><button class="tool" id="clr">놓은 조각 모두 빼기</button></div>
-        <div class="note" style="text-align:center;color:var(--sand);margin-top:2px">빈 곳이나 오른쪽 버튼으로 끌면 판이 돌아가요 · 오른쪽 버튼을 그냥 누르면 조각이 돌아가요 · 휠로 확대 · 방향키로 판 돌리기</div>
+
         <div class="layers"><div class="layer">1층 (바닥)<canvas id="ly0"></canvas></div><div class="layer">2층 (위)<canvas id="ly1"></canvas></div></div>` :
         `<div class="center"><canvas id="b2" style="margin:0 auto"></canvas></div><div class="row" style="justify-content:center;margin-top:6px"><button class="tool" id="clr">놓은 조각 모두 빼기</button></div>`}
     </div>
     <div class="side">
-      <div class="hold" id="hold"></div>
       <div class="tray" id="tray"></div>
+      <div class="hold" id="hold"></div>
       ${opts.side || ''}
     </div>
   </div>`;
@@ -575,23 +579,31 @@ function mountBoard(host, B, opts){
     tray.innerHTML = '';
     B.P.pieces.forEach(p => {
       const d = document.createElement('div'); d.className = 'pc' + (B.sel && B.sel.p === p ? ' on' : '') + (used.has(p) ? ' used' : '');
-      const base = is3 ? P3[p] : P2[p];
-      if(is3){ const k = trayCell() / 16, cv = document.createElement('canvas'); cv.width = Math.round(86 * k); cv.height = Math.round(70 * k); drawIso(cv, [], base.map(([x,y,z]) => ({ x, y, z, color:COLORS[p] })), 0); d.appendChild(cv); }
-      else d.appendChild(pieceCanvas2(base, COLORS[p], trayCell()));
+      // 손에 든 조각은 돌린·뒤집은 모양 그대로, 흰 점(누른 곳에 오는 칸)과 함께
+      const isSel = B.sel && B.sel.p === p, base = isSel ? B.sel.o : (is3 ? P3[p] : P2[p]), an = isSel ? B.sel.anchor : null;
+      if(is3){ const k = trayCell() / 16, cv = document.createElement('canvas'); cv.width = Math.round(86 * k); cv.height = Math.round(70 * k); drawIso(cv, [], base.map(([x,y,z]) => ({ x, y, z, color:COLORS[p], mark: !!an && x===an[0] && y===an[1] && z===an[2] })), 0); d.appendChild(cv); }
+      else d.appendChild(pieceCanvas2(base, COLORS[p], trayCell(), an));
       bindTrayPiece(d, p);
       tray.appendChild(d);
     });
-    // 들고 있는 조각
-    if(B.sel){
-      hold.innerHTML = `<div style="font-weight:700">들고 있는 조각</div><div id="holdPic" style="display:flex;justify-content:center;margin-top:4px"></div>
-        <div class="btns">${is3 ? `<button class="tool" data-r="z">빙글 돌리기 (R)</button><button class="tool" data-r="x">앞으로 눕히기 (F)</button><button class="tool" data-r="y">옆으로 눕히기 (G)</button>` :
-        `<button class="tool" data-r="l">⟲ 돌리기</button><button class="tool" data-r="r">돌리기 ⟳ (R)</button><button class="tool" data-r="f">뒤집기 (F)</button>`}</div>
-        <div class="note" style="margin-top:4px">${is3 ? '입체 판이나 1층·2층 칸을 눌러 놓아요. 바닥을 누르면 1층, 조각 윗면을 누르면 그 위에 놓여요. 흰 점이 있는 칸이 누른 곳에 와요. 마우스 오른쪽 버튼을 누르면 빙글 돌아가요.' : '판을 눌러 놓아요. 흰 점이 있는 칸이 누른 곳에 와요. 마우스 오른쪽 버튼이나 R로 돌리고, F로 뒤집어요.'}</div>`;
-      const ph = hold.querySelector('#holdPic');
-      if(is3){ const cv = document.createElement('canvas'); cv.width = 150; cv.height = 120; drawIso(cv, [], B.sel.o.map(([x,y,z]) => ({ x, y, z, color:COLORS[B.sel.p], mark: x===B.sel.anchor[0]&&y===B.sel.anchor[1]&&z===B.sel.anchor[2] })), 0); ph.appendChild(cv); }
-      else ph.appendChild(pieceCanvas2(B.sel.o, COLORS[B.sel.p], 26, B.sel.anchor));
-      hold.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { turnSel(b.dataset.r); B.ghost = null; redraw(); });
-    } else hold.innerHTML = `<div style="font-weight:700">조각을 고르세요</div><div class="note">아래 조각을 누르면 손에 들어요. 조각을 판으로 끌어다 놓아도 돼요. 판에 놓인 조각은 누르면 다시 손에 들고(돌리기·뒤집기 가능), 끌면 옮겨져요.</div>`;
+    // 조각 아래: 돌리기·뒤집기 버튼 + 간단한 조작 방법
+    const dis = (!B.sel || B.locked) ? ' disabled' : '';
+    hold.innerHTML = `<div class="btns">${is3 ? `<button class="tool" data-r="z"${dis}>빙글 돌리기 (R)</button><button class="tool" data-r="x"${dis}>앞으로 눕히기 (F)</button><button class="tool" data-r="y"${dis}>옆으로 눕히기 (G)</button>` :
+        `<button class="tool" data-r="l"${dis}>⟲ 돌리기</button><button class="tool" data-r="r"${dis}>돌리기 ⟳ (R)</button><button class="tool" data-r="f"${dis}>뒤집기 (F)</button>`}</div>
+      <div class="hint-now">${B.sel ? '판을 누르면 놓여요. 흰 점이 있는 칸이 누른 곳에 와요.' : '조각을 하나 골라 주세요.'}</div>
+      <ul class="howto">${(is3 ? [
+        '<b>조각 고르기</b> 위 조각을 누르거나, 판으로 바로 끌어 놓기',
+        '<b>놓기</b> 바닥을 누르면 1층, 조각 윗면을 누르면 2층',
+        '<b>돌리기</b> 오른쪽 클릭·R / <b>눕히기</b> F·G',
+        '<b>다시 들기</b> 놓은 조각 누르기 (끌면 옮기기)',
+        '<b>판 돌려 보기</b> 빈 곳 끌기·방향키, 휠로 확대'
+      ] : [
+        '<b>조각 고르기</b> 위 조각을 누르거나, 판으로 바로 끌어 놓기',
+        '<b>놓기</b> 판의 칸 누르기',
+        '<b>돌리기</b> 오른쪽 클릭·R / <b>뒤집기</b> F',
+        '<b>다시 들기</b> 놓은 조각 누르기 (끌면 옮기기)'
+      ]).map(t => `<li>${t}</li>`).join('')}</ul>`;
+    hold.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { if(!B.sel) return; turnSel(b.dataset.r); B.ghost = null; redraw(); });
     const clr = host.querySelector('#clr'); if(clr) clr.disabled = B.locked || !B.place.length;
     }
     // 판
