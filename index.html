@@ -457,10 +457,12 @@ const CAM0 = () => ({ yaw:0, pitch:30, zoom:1, px:0, py:0 });
 let ACTIVE_BOARD = null;
 document.addEventListener('keydown', e => {
   const B = ACTIVE_BOARD;
-  if(!B || !B.camKey || !document.getElementById('iso') || document.getElementById('mbg')) return;
+  if(!B || !B.host || !B.host.isConnected || document.getElementById('mbg')) return;
   const t = e.target; if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
   if(e.ctrlKey || e.metaKey || e.altKey) return;
-  if(B.camKey(e.key)) e.preventDefault();
+  // 조각 돌리기·뒤집기 (한글 입력 상태여도 되도록 e.code 사용)
+  if(B.turnKey && B.turnKey(e.code, e.shiftKey)){ e.preventDefault(); return; }
+  if(B.camKey && B.camKey(e.key)) e.preventDefault();
 });
 function newBoard(P){ return { P, place:[], sel:null, ghost:null, cam:CAM0(), locked:false }; }
 function anchorOf(cells){
@@ -474,6 +476,7 @@ function selectPiece(B, p, cells, anchor){ B.sel = { p, o:cells, anchor: anchor 
 function usedKeys(B){ return new Set(B.place.map(pl => pl.p)); }
 function ghostAt(B, x, y, layer){
   const s = B.sel; if(!s) return null;
+  B.lastAt = [x, y, layer || 0];
   const is3 = B.P.mode === '3d';
   const want = new Set(is3 ? B.P.cells.flatMap(([a,b]) => [key3([a,b,0]), key3([a,b,1])]) : B.P.cells.map(key2));
   const taken = new Set(B.place.flatMap(pl => pl.c.map(is3 ? key3 : key2)));
@@ -512,10 +515,10 @@ function mountBoard(host, B, opts){
   host.innerHTML = `<div class="playarea">
     <div class="boardbox">
       ${is3 ? `<canvas id="iso" style="margin:0 auto"></canvas>
-        <div class="row" style="justify-content:center;margin-top:6px"><button class="tool" id="vL">◀ 돌리기</button><button class="tool" id="vR">돌리기 ▶</button><button class="tool" id="zO">－</button><button class="tool" id="zI">＋</button><button class="tool" id="v0">처음 보기</button></div>
-        <div class="note" style="text-align:center;color:var(--sand);margin-top:2px">빈 곳을 끌거나 오른쪽 버튼으로 끌면 돌아가요 · 휠로 확대 · 방향키로도 돌려요</div>
+        <div class="row" style="justify-content:center;margin-top:6px"><button class="tool" id="vL">◀ 돌리기</button><button class="tool" id="vR">돌리기 ▶</button><button class="tool" id="zO">－</button><button class="tool" id="zI">＋</button><button class="tool" id="v0">처음 보기</button><button class="tool" id="clr">놓은 조각 모두 빼기</button></div>
+        <div class="note" style="text-align:center;color:var(--sand);margin-top:2px">빈 곳이나 오른쪽 버튼으로 끌면 판이 돌아가요 · 오른쪽 버튼을 그냥 누르면 조각이 돌아가요 · 휠로 확대 · 방향키로 판 돌리기</div>
         <div class="layers"><div class="layer">1층 (바닥)<canvas id="ly0"></canvas></div><div class="layer">2층 (위)<canvas id="ly1"></canvas></div></div>` :
-        `<div class="center"><canvas id="b2" style="margin:0 auto"></canvas></div>`}
+        `<div class="center"><canvas id="b2" style="margin:0 auto"></canvas></div><div class="row" style="justify-content:center;margin-top:6px"><button class="tool" id="clr">놓은 조각 모두 빼기</button></div>`}
     </div>
     <div class="side">
       <div class="hold" id="hold"></div>
@@ -533,29 +536,9 @@ function mountBoard(host, B, opts){
   const availH = () => { const top = host.querySelector('.boardbox').getBoundingClientRect().top + window.scrollY; return Math.max(300, window.innerHeight - Math.min(top, 160) - 50); };
   // 받침 조각 크기
   const trayCell = () => Math.max(16, Math.min(30, Math.floor(cellSize() * .38)));
-  function redraw(){
-    const used = usedKeys(B);
-    // 받침
-    tray.innerHTML = '';
-    B.P.pieces.forEach(p => {
-      const d = document.createElement('div'); d.className = 'pc' + (B.sel && B.sel.p === p ? ' on' : '') + (used.has(p) ? ' used' : '');
-      const base = is3 ? P3[p] : P2[p];
-      if(is3){ const k = trayCell() / 16, cv = document.createElement('canvas'); cv.width = Math.round(86 * k); cv.height = Math.round(70 * k); drawIso(cv, [], base.map(([x,y,z]) => ({ x, y, z, color:COLORS[p] })), 0); d.appendChild(cv); }
-      else d.appendChild(pieceCanvas2(base, COLORS[p], trayCell()));
-      d.onclick = () => { if(B.locked) return; if(B.sel && B.sel.p === p){ B.sel = null; } else selectPiece(B, p, norm(is3 ? P3[p] : P2[p])); redraw(); };
-      tray.appendChild(d);
-    });
-    // 들고 있는 조각
-    if(B.sel){
-      hold.innerHTML = `<div style="font-weight:700">들고 있는 조각</div><div id="holdPic" style="display:flex;justify-content:center;margin-top:4px"></div>
-        <div class="btns">${is3 ? `<button class="tool" data-r="z">빙글 돌리기</button><button class="tool" data-r="x">앞으로 눕히기</button><button class="tool" data-r="y">옆으로 눕히기</button>` :
-        `<button class="tool" data-r="l">⟲ 돌리기</button><button class="tool" data-r="r">돌리기 ⟳</button><button class="tool" data-r="f">뒤집기</button>`}</div>
-        <div class="note" style="margin-top:4px">${is3 ? '입체 판이나 1층·2층 칸을 눌러 놓아요. 입체 판에서는 바닥을 누르면 1층, 조각 윗면을 누르면 그 위에 놓여요. 흰 점이 있는 칸이 누른 곳에 와요.' : '판을 눌러 놓아요. 흰 점이 있는 칸이 누른 곳에 와요. 누른 채로 끌어도 돼요.'}</div>`;
-      const ph = hold.querySelector('#holdPic');
-      if(is3){ const cv = document.createElement('canvas'); cv.width = 150; cv.height = 120; drawIso(cv, [], B.sel.o.map(([x,y,z]) => ({ x, y, z, color:COLORS[B.sel.p], mark: x===B.sel.anchor[0]&&y===B.sel.anchor[1]&&z===B.sel.anchor[2] })), 0); ph.appendChild(cv); }
-      else ph.appendChild(pieceCanvas2(B.sel.o, COLORS[B.sel.p], 26, B.sel.anchor));
-      hold.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
-        const r = b.dataset.r, s = B.sel;
+  // 들고 있는 조각 돌리기·뒤집기
+  function turnSel(r){
+        const s = B.sel; if(!s) return;
         // 돌린 뒤에도 같은 칸을 기준으로
         const mark = s.o.map(c => c.join(',') === s.anchor.join(',') ? 1 : 0);
         let tagged = s.o.map((c,i) => c.concat(mark[i]));
@@ -568,9 +551,33 @@ function mountBoard(host, B, opts){
         tagged = tagged.map(c => c.map((v,k) => k < d ? v - mins[k] : v));
         if(is3 && Math.max(...tagged.map(c => c[2])) > 1) toast('이렇게 세우면 2층보다 높아져요. 한 번 더 돌려 보세요');
         s.o = tagged.map(c => c.slice(0, d)); s.anchor = tagged.find(c => c[d] === 1).slice(0, d);
-        B.ghost = null; redraw();
-      });
-    } else hold.innerHTML = `<div style="font-weight:700">조각을 고르세요</div><div class="note">아래 조각을 누르면 손에 들어요. 판에 놓인 조각을 누르면 다시 들 수 있어요.</div>`;
+  }
+  function redraw(){
+    const used = usedKeys(B);
+    if(!B.drag){
+    // 받침
+    tray.innerHTML = '';
+    B.P.pieces.forEach(p => {
+      const d = document.createElement('div'); d.className = 'pc' + (B.sel && B.sel.p === p ? ' on' : '') + (used.has(p) ? ' used' : '');
+      const base = is3 ? P3[p] : P2[p];
+      if(is3){ const k = trayCell() / 16, cv = document.createElement('canvas'); cv.width = Math.round(86 * k); cv.height = Math.round(70 * k); drawIso(cv, [], base.map(([x,y,z]) => ({ x, y, z, color:COLORS[p] })), 0); d.appendChild(cv); }
+      else d.appendChild(pieceCanvas2(base, COLORS[p], trayCell()));
+      bindTrayPiece(d, p);
+      tray.appendChild(d);
+    });
+    // 들고 있는 조각
+    if(B.sel){
+      hold.innerHTML = `<div style="font-weight:700">들고 있는 조각</div><div id="holdPic" style="display:flex;justify-content:center;margin-top:4px"></div>
+        <div class="btns">${is3 ? `<button class="tool" data-r="z">빙글 돌리기 (R)</button><button class="tool" data-r="x">앞으로 눕히기 (F)</button><button class="tool" data-r="y">옆으로 눕히기 (G)</button>` :
+        `<button class="tool" data-r="l">⟲ 돌리기</button><button class="tool" data-r="r">돌리기 ⟳ (R)</button><button class="tool" data-r="f">뒤집기 (F)</button>`}</div>
+        <div class="note" style="margin-top:4px">${is3 ? '입체 판이나 1층·2층 칸을 눌러 놓아요. 바닥을 누르면 1층, 조각 윗면을 누르면 그 위에 놓여요. 흰 점이 있는 칸이 누른 곳에 와요. 마우스 오른쪽 버튼을 누르면 빙글 돌아가요.' : '판을 눌러 놓아요. 흰 점이 있는 칸이 누른 곳에 와요. 마우스 오른쪽 버튼이나 R로 돌리고, F로 뒤집어요.'}</div>`;
+      const ph = hold.querySelector('#holdPic');
+      if(is3){ const cv = document.createElement('canvas'); cv.width = 150; cv.height = 120; drawIso(cv, [], B.sel.o.map(([x,y,z]) => ({ x, y, z, color:COLORS[B.sel.p], mark: x===B.sel.anchor[0]&&y===B.sel.anchor[1]&&z===B.sel.anchor[2] })), 0); ph.appendChild(cv); }
+      else ph.appendChild(pieceCanvas2(B.sel.o, COLORS[B.sel.p], 26, B.sel.anchor));
+      hold.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { turnSel(b.dataset.r); B.ghost = null; redraw(); });
+    } else hold.innerHTML = `<div style="font-weight:700">조각을 고르세요</div><div class="note">아래 조각을 누르면 손에 들어요. 조각을 판으로 끌어다 놓아도 돼요. 판에 놓인 조각은 누르면 다시 손에 들고(돌리기·뒤집기 가능), 끌면 옮겨져요.</div>`;
+    const clr = host.querySelector('#clr'); if(clr) clr.disabled = B.locked || !B.place.length;
+    }
     // 판
     const cell = cellSize();
     if(is3){
@@ -593,11 +600,11 @@ function mountBoard(host, B, opts){
     let down = false;
     const cellAt = e => { const r = cv.getBoundingClientRect(), g = geo[gkey]; const px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height; return [Math.floor((px - g.pad) / g.cell), Math.floor((py - g.pad) / g.cell)]; };
     cv.addEventListener('pointerdown', e => {
-      if(B.locked) return;
+      if(B.locked || e.button === 2) return;
       e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
       const [x,y] = cellAt(e);
-      if(!B.sel){ if(pickUp(B, x, y, layer)){ B.ghost = ghostAt(B, x, y, layer); down = true; redraw(); } return; }
-      down = true; B.ghost = ghostAt(B, x, y, layer); redraw();
+      if(!B.sel){ if(pickUp(B, x, y, layer)){ B.ghost = ghostAt(B, x, y, layer); B.picked = JSON.stringify(B.ghost.c); down = true; redraw(); } return; }
+      B.picked = null; down = true; B.ghost = ghostAt(B, x, y, layer); redraw();
     });
     cv.addEventListener('pointermove', e => {
       if(B.locked || !B.sel) return;
@@ -608,11 +615,67 @@ function mountBoard(host, B, opts){
     });
     const up = e => {
       if(!down) return; down = false;
+      // 놓인 조각을 그냥 눌렀다 떼면 손에 든 채로 (돌리기·뒤집기 가능)
+      if(B.picked && B.ghost && JSON.stringify(B.ghost.c) === B.picked){ B.picked = null; B.ghost = null; redraw(); return; }
+      B.picked = null;
       if(B.ghost && B.ghost.ok){ placeGhost(B); redraw(); }
       else if(B.ghost){ B.ghost = null; redraw(); toast('그 자리에는 놓을 수 없어요'); }
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { down = false; });
     cv.addEventListener('pointerleave', e => { if(e.pointerType !== 'touch' && !down && B.ghost){ B.ghost = null; redraw(); } });
+  }
+  // 받침 조각: 누르면 손에 들기, 끌면 판에 바로 놓기
+  function boardTargetAt(clientX, clientY){
+    const el = document.elementFromPoint(clientX, clientY);
+    if(!el || el.tagName !== 'CANVAS' || !host.contains(el)) return null;
+    const r = el.getBoundingClientRect(), px = (clientX - r.left) * el.width / r.width, py = (clientY - r.top) * el.height / r.height;
+    if(el.id === 'iso'){ const t = geo.iso ? isoTarget(isoHit(geo.iso, px, py)) : null; return t ? { x:t[0], y:t[1], layer:t[2] } : null; }
+    const g = { b2:geo.b2, ly0:geo.ly0, ly1:geo.ly1 }[el.id]; if(!g) return null;
+    return { x: Math.floor((px - g.pad) / g.cell), y: Math.floor((py - g.pad) / g.cell), layer: el.id === 'ly1' ? 1 : 0 };
+  }
+  function bindTrayPiece(d, p){
+    d.style.touchAction = 'none';
+    let st = null, fly = null;
+    const flyAt = (x, y, show) => { if(!fly) return; fly.style.left = x + 'px'; fly.style.top = y + 'px'; fly.style.display = show ? 'block' : 'none'; };
+    d.addEventListener('pointerdown', e => {
+      if(B.locked || e.button > 0) return;
+      e.preventDefault(); try{ d.setPointerCapture(e.pointerId); }catch(_){}
+      st = { x:e.clientX, y:e.clientY, id:e.pointerId, moved:false, had: !!(B.sel && B.sel.p === p) };
+    });
+    d.addEventListener('pointermove', e => {
+      if(!st || e.pointerId !== st.id) return;
+      if(!st.moved){
+        if(Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8) return;
+        st.moved = true;
+        if(!st.had) selectPiece(B, p, norm(is3 ? P3[p] : P2[p]));   // 이미 들고 돌려 둔 조각이면 그 방향 그대로
+        B.drag = true; d.classList.add('on');
+        // 손가락을 따라다니는 조각 그림
+        if(is3){ fly = document.createElement('canvas'); fly.width = 120; fly.height = 100; drawIso(fly, [], B.sel.o.map(([x,y,z]) => ({ x, y, z, color:COLORS[p], mark: x===B.sel.anchor[0]&&y===B.sel.anchor[1]&&z===B.sel.anchor[2] })), 0); }
+        else fly = pieceCanvas2(B.sel.o, COLORS[p], 24, B.sel.anchor);
+        fly.style.cssText = 'position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%);opacity:.9;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))';
+        document.body.appendChild(fly);
+      }
+      const t = boardTargetAt(e.clientX, e.clientY);
+      const g = t ? ghostAt(B, t.x, t.y, t.layer) : null;
+      flyAt(e.clientX, e.clientY, !g);
+      if(JSON.stringify(g && g.c) !== JSON.stringify(B.ghost && B.ghost.c) || (g && B.ghost && g.ok !== B.ghost.ok)){ B.ghost = g; redraw(); }
+    });
+    const end = e => {
+      if(!st || e.pointerId !== st.id) return;
+      const moved = st.moved; st = null;
+      if(fly){ fly.remove(); fly = null; }
+      if(!moved){   // 그냥 누름: 손에 들기 / 내려놓기
+        if(e.type === 'pointercancel') return;
+        if(B.sel && B.sel.p === p) B.sel = null; else selectPiece(B, p, norm(is3 ? P3[p] : P2[p]));
+        redraw(); return;
+      }
+      B.drag = false;
+      if(e.type !== 'pointercancel' && B.ghost && B.ghost.ok) placeGhost(B);
+      else if(e.type !== 'pointercancel' && B.ghost){ B.ghost = null; toast('그 자리에는 놓을 수 없어요'); }
+      else B.ghost = null;    // 판 밖에 놓으면 손에 든 채로
+      redraw();
+    };
+    d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
   }
   // 입체 그림에 바로 놓기: 바닥 칸 → 1층, 조각 윗면 → 그 위 칸, 조각 옆면 → 그 옆 칸
   // 빈 곳을 끌기·오른쪽 버튼 끌기 → 돌려 보기, 휠·두 손가락 → 확대, 가운데 버튼·Shift 끌기 → 옮기기
@@ -641,7 +704,7 @@ function mountBoard(host, B, opts){
     camLimit(); redraw(); return true;
   };
   function bindIso(cv){
-    let mode = null, last = null;            // mode: 'place' | 'rotate' | 'pan'
+    let mode = null, last = null, rclick = null;   // mode: 'place' | 'rotate' | 'pan'
     const pts = new Map(); let pinch = null;
     const cxy = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
     const at = e => { const [px, py] = cxy(e); return geo.iso ? isoHit(geo.iso, px, py) : null; };
@@ -659,16 +722,16 @@ function mountBoard(host, B, opts){
       if(pts.size > 2) return;
       last = cxy(e);
       if(e.button === 1 || (e.button === 0 && e.shiftKey)){ mode = 'pan'; return; }
-      if(e.button === 2){ mode = 'rotate'; return; }
+      if(e.button === 2){ mode = 'rotate'; rclick = { x:e.clientX, y:e.clientY, far:false }; return; }
       const h = at(e);
       if(B.locked){ mode = 'rotate'; return; }
       if(!B.sel){
-        if(h && h.k !== 'floor' && pickUp(B, h.x, h.y, h.z)){ B.ghost = ghostAt(B, h.x, h.y, h.z); mode = 'place'; redraw(); }
+        if(h && h.k !== 'floor' && pickUp(B, h.x, h.y, h.z)){ B.ghost = ghostAt(B, h.x, h.y, h.z); B.picked = JSON.stringify(B.ghost.c); mode = 'place'; redraw(); }
         else mode = 'rotate';
         return;
       }
       if(!h){ mode = 'rotate'; return; }
-      const t = isoTarget(h); mode = 'place';
+      const t = isoTarget(h); mode = 'place'; B.picked = null;
       B.ghost = ghostAt(B, t[0], t[1], t[2]); redraw();
     });
     cv.addEventListener('pointermove', e => {
@@ -682,6 +745,8 @@ function mountBoard(host, B, opts){
       }
       if(mode === 'rotate' || mode === 'pan'){
         const p = cxy(e), dx = p[0] - last[0], dy = p[1] - last[1]; last = p;
+        if(rclick && Math.hypot(e.clientX - rclick.x, e.clientY - rclick.y) > 5) rclick.far = true;
+        if(rclick && !rclick.far) return;   // 조금 움직인 건 그냥 누른 것으로
         if(mode === 'rotate'){ B.cam.yaw -= dx * .01; B.cam.pitch += dy * .3; }
         else { B.cam.px += dx; B.cam.py += dy; }
         camLimit(); redraw(); return;
@@ -697,7 +762,17 @@ function mountBoard(host, B, opts){
       pts.delete(e.pointerId);
       if(mode === 'pinch'){ if(pts.size === 0) mode = null; return; }
       const m = mode; mode = null;
+      const rc = rclick; rclick = null;
+      if(rc && !rc.far && e.type !== 'pointercancel'){   // 오른쪽 버튼 그냥 누르기 → 조각 돌리기
+        const h = at(e);
+        let t = null;
+        if(B.sel){ const tt = isoTarget(h); if(tt) t = { x:tt[0], y:tt[1], layer:tt[2] }; }
+        else if(h && h.k !== 'floor') t = { x:h.x, y:h.y, layer:h.z };
+        rightTurn(t); return;
+      }
       if(m !== 'place' || e.type === 'pointercancel') return;
+      if(B.picked && B.ghost && JSON.stringify(B.ghost.c) === B.picked){ B.picked = null; B.ghost = null; redraw(); return; }
+      B.picked = null;
       if(B.ghost && B.ghost.ok){ placeGhost(B); redraw(); }
       else if(B.ghost){ B.ghost = null; redraw(); toast('그 자리에는 놓을 수 없어요'); }
     };
@@ -712,9 +787,36 @@ function mountBoard(host, B, opts){
     host.querySelector('#zI').onclick = () => zoomAt(1.25);
     host.querySelector('#zO').onclick = () => zoomAt(1 / 1.25);
     host.querySelector('#v0').onclick = () => { B.cam = CAM0(); redraw(); };
-    ACTIVE_BOARD = B;
   } else bindCanvas(host.querySelector('#b2'), 0, 'b2');
-  B.redraw = redraw;
+  // 마우스 오른쪽 버튼 = 돌리기 (들고 있는 조각, 또는 판에 놓인 조각을 그 자리에서)
+  function rightTurn(t){   // t: { x, y, layer } 또는 null
+    if(B.locked) return;
+    const r = is3 ? 'z' : 'r';
+    if(B.sel){ turnSel(r); B.ghost = t ? ghostAt(B, t.x, t.y, t.layer) : null; redraw(); return; }
+    if(!t || !pickUp(B, t.x, t.y, t.layer)) return;
+    turnSel(r);
+    const g = ghostAt(B, t.x, t.y, t.layer);
+    if(g.ok){ B.ghost = g; placeGhost(B); }      // 그 자리에서 돌아감
+    else { B.ghost = g; toast('여기서는 돌릴 자리가 없어서 손에 들었어요'); }
+    redraw();
+  }
+  B.rightTurn = rightTurn;
+  host.querySelector('.playarea').addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if(e.target.id === 'iso') return;   // 입체 판은 bindIso에서 (끌면 판 돌리기, 그냥 누르면 조각 돌리기)
+    rightTurn(boardTargetAt(e.clientX, e.clientY));
+  });
+  B.redraw = redraw; B.host = host; ACTIVE_BOARD = B;
+  // 키보드: R 돌리기(Shift+R 반대로), F 뒤집기 / 3D: R 빙글 돌리기, F 앞으로 눕히기, G 옆으로 눕히기
+  B.turnKey = (code, shift) => {
+    if(B.locked || !B.sel || B.drag) return false;
+    const map = is3 ? { KeyR:'z', KeyF:'x', KeyG:'y' } : { KeyR: shift ? 'l' : 'r', KeyF:'f' };
+    const r = map[code]; if(!r) return false;
+    const had = !!B.ghost; turnSel(r);
+    B.ghost = had && B.lastAt ? ghostAt(B, B.lastAt[0], B.lastAt[1], B.lastAt[2]) : null;
+    redraw(); return true;
+  };
+  host.querySelector('#clr').onclick = () => { if(B.locked || !B.place.length) return; B.place = []; B.sel = null; B.ghost = null; redraw(); toast('놓은 조각을 모두 뺐어요'); };
   let rz = null; const onRz = () => { if(!host.isConnected){ window.removeEventListener('resize', onRz); return; } clearTimeout(rz); rz = setTimeout(redraw, 120); }; window.addEventListener('resize', onRz);
   redraw();
   return B;
