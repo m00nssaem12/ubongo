@@ -1293,7 +1293,7 @@ function buildLobby(){
         ${(host||me.viewer)?`<div class="row mt" style="justify-content:center"><button class="btn small" onclick="copyRoomURL('${me.code}')">주소 복사</button><button class="btn small" onclick="showQR('${me.code}')">QR 크게 보기</button></div>`:''}</div>
       ${showQR?`<div class="center"><div class="qr-box" id="lobbyQR"></div><div class="note mt">카메라로 찍으면 바로 들어와요</div></div>`:''}
     </div>
-    <div class="note mt center">${S.locked?'<b>잠긴 방</b> · 새 친구는 들어올 수 없어요':"'방 들어가기'에서 코드를 입력하거나 방 목록에서 고르세요"}</div>
+    <div class="note mt center">${S.locked?'<b>잠긴 방</b> · 새 친구는 들어올 수 없어요':"'방 들어가기'에서 코드를 입력하거나 QR코드를 찍으세요"}</div>
     ${host ? settingsFields(st) : `<div class="mt2 row"><span class="tag">${MODE_NAME[st.mode]}</span><span class="tag">${DIFF_NAME[st.diff]}</span><span class="tag">${st.time}초</span><span class="tag">${st.rounds}판</span></div>`}
     <div class="mt2"><b>참가자 ${n}명</b> <span class="note">(최대 ${MAX_P}명)</span></div>
     <div class="mt">${n ? chipsHTML() : '<span class="note">아직 아무도 없어요</span>'}</div>
