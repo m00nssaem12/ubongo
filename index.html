@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>우봉고</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -15,14 +15,14 @@
 html,body{margin:0;background:var(--table);color:var(--ink);font-family:'Noto Sans KR',sans-serif;-webkit-tap-highlight-color:transparent}
 body{min-height:100vh;display:flex;flex-direction:column}
 #app{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:14px}
-footer{text-align:center;font-size:12px;color:#cdb79a;padding:10px}
-h1,h2,h3{margin:0}
-.btn{display:inline-block;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:11px 18px;font:700 17px 'Noto Sans KR';border-radius:6px;box-shadow:0 3px 0 var(--ink);cursor:pointer;user-select:none}
+footer{text-align:center;font-size:13px;color:#cdb79a;padding:10px}
+h1,h2,h3{margin:0;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:400}
+.btn{display:inline-block;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:12px 20px;font:400 19px 'Jua','Noto Sans KR',sans-serif;border-radius:6px;box-shadow:0 3px 0 var(--ink);cursor:pointer;user-select:none}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 .btn.dark{background:var(--accent);color:#fff}
-.btn.small{padding:6px 12px;font-size:14px;box-shadow:0 2px 0 var(--ink)}
+.btn.small{padding:7px 13px;font-size:15px;box-shadow:0 2px 0 var(--ink)}
 .btn[disabled]{opacity:.35;pointer-events:none}
-.link{background:none;border:none;color:#e8d6bb;text-decoration:underline;font:14px 'Noto Sans KR';cursor:pointer}
+.link{background:none;border:none;color:#e8d6bb;text-decoration:underline;font:16px 'Noto Sans KR';cursor:pointer}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .center{text-align:center}
 .mt{margin-top:14px}.mt2{margin-top:26px}
@@ -30,29 +30,33 @@ input[type=text],input[type=password],textarea{font:700 20px 'Noto Sans KR';padd
 textarea{font:16px 'Noto Sans KR';min-height:200px}
 label.opt{display:flex;align-items:center;gap:8px;font-size:16px;padding:4px 0}
 .seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;flex-wrap:wrap}
-.seg button{border:none;background:#fff;padding:8px 14px;font:700 16px 'Noto Sans KR';cursor:pointer;border-right:2px solid var(--ink)}
+.seg button{border:none;background:#fff;padding:8px 14px;font:400 17px 'Jua','Noto Sans KR',sans-serif;cursor:pointer;border-right:2px solid var(--ink)}
 .seg button:last-child{border-right:none}
 .seg button.on{background:var(--ink);color:#fff}
-.note{font-size:14px;color:var(--soft)}
+.note{font-size:15px;color:var(--soft)}
 #app > .note, #app > p.note{color:#cdb79a}
 .panel{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:16px 18px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:6px;font-weight:700;z-index:30}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:6px;font:400 18px 'Jua','Noto Sans KR',sans-serif;z-index:30}
 .bad{border-color:#c0392b !important;background:#fdecea !important}
 .warnmsg{color:#c0392b;font-weight:700;margin-top:6px;font-size:15px}
 
-/* 첫 화면 */
-.title-box{max-width:520px;margin:30px auto 0;text-align:center}
-.logo{font:400 74px 'Black Han Sans',sans-serif;color:var(--sand);letter-spacing:4px;line-height:1}
-.logo-sub{color:#e8d6bb;margin-top:8px;font-size:17px}
-.menu{display:flex;flex-direction:column;gap:14px;margin-top:26px}
-.menu .btn{font-size:20px;padding:14px}
+/* 첫 화면 — 원작 상자처럼 해 질 녘 초원 + 노란 굵은 제목 */
+.title-box{max-width:600px;margin:18px auto 0;text-align:center}
+.scene{position:relative;border:3px solid var(--ink);border-radius:10px;overflow:hidden;background:#f2a43a;line-height:0}
+.scene svg{width:100%;height:auto;display:block}
+.logo-wrap{margin-top:-62px;position:relative}
+.logo{display:inline-block;font:400 112px 'Black Han Sans',sans-serif;color:#ffd23f;letter-spacing:6px;line-height:1;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--ink);transform:rotate(-4deg)}
+.logo-sub{color:var(--sand);margin-top:10px;font:400 23px 'Jua','Noto Sans KR',sans-serif}
+.gems{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.menu{display:flex;flex-direction:column;gap:14px;margin-top:22px}
+.menu .btn{font-size:25px;padding:15px}
 
 /* 게임 */
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--sand);margin-bottom:10px;flex-wrap:wrap}
-.topbar .who{font-weight:900;font-size:20px}
+.topbar .who{font:400 24px 'Jua','Noto Sans KR',sans-serif}
 .topbar .note{color:#e8d6bb}
 .topbar .tag{color:var(--ink)}
-.timer{font:900 30px 'Noto Sans KR';min-width:84px;text-align:right;color:var(--sand)}
+.timer{font:400 34px 'Jua','Noto Sans KR',sans-serif;min-width:84px;text-align:right;color:var(--sand)}
 .timer.hurry{color:#ffb38a}
 .playarea{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
 .boardbox{background:var(--table2);border:2px solid #2a1c12;border-radius:8px;padding:10px;flex:1 1 520px;min-width:300px}
@@ -64,7 +68,7 @@ canvas{display:block;touch-action:none}
 .tray .pc.used{opacity:.25;pointer-events:none}
 .hold{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:8px;text-align:center}
 .hold .btns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}
-.tool{border:2px solid var(--ink);background:#fff;border-radius:6px;padding:7px 10px;font:700 14px 'Noto Sans KR';cursor:pointer}
+.tool{border:2px solid var(--ink);background:#fff;border-radius:6px;padding:7px 11px;font:400 16px 'Jua','Noto Sans KR',sans-serif;cursor:pointer}
 .layers{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .layer{text-align:center;color:var(--sand);font-weight:700;font-size:14px}
 .layer canvas{margin-top:4px}
@@ -104,7 +108,7 @@ table.score th{background:var(--ink);color:#fff}
 .mon-card .mh .rc{font-weight:900;letter-spacing:3px}
 .mon-card .mh .rt{flex:1;font-weight:700}
 .mon-card .mb{padding:10px 12px}
-.fxmsg{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);z-index:41;pointer-events:none;background:var(--paper);border:3px solid var(--ink);border-radius:4px;padding:12px 26px;font:400 40px 'Black Han Sans',sans-serif;white-space:nowrap;animation:fxfade 2s linear forwards}
+.fxmsg{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);z-index:41;pointer-events:none;font:400 84px 'Black Han Sans',sans-serif;color:#ffd23f;-webkit-text-stroke:4px #22190f;paint-order:stroke fill;text-shadow:5px 5px 0 #22190f;letter-spacing:4px;white-space:nowrap;animation:fxfade 2s linear forwards}
 @keyframes fxfade{0%{opacity:0}8%{opacity:1}82%{opacity:1}100%{opacity:0}}
 </style>
 </head>
@@ -905,9 +909,10 @@ function home(){
   $app.style.maxWidth = '';
   $app.innerHTML = `
   <div class="title-box">
-    <canvas id="logoPieces" width="260" height="90" style="margin:0 auto 10px"></canvas>
-    <div class="logo">우봉고</div>
+    <div class="scene">${titleScene()}</div>
+    <div class="logo-wrap"><div class="logo">우봉고</div></div>
     <div class="logo-sub">조각을 맞춰 모양을 가장 먼저 채워요</div>
+    <div class="gems">${gemSVG('#d8342b')}${gemSVG('#2f6fc4')}${gemSVG('#3e9a4f')}${gemSVG('#e9a21f')}${gemSVG('#7d4bb0')}</div>
     <div class="menu">
       <button class="btn dark" onclick="soloForm()">혼자 연습하기</button>
       <button class="btn" onclick="createForm()">방 만들기</button>
@@ -916,9 +921,59 @@ function home(){
     </div>
     <div class="mt2"><button class="link" onclick="teacherSettings()">선생님 설정</button></div>
   </div>`;
-  const cv = document.getElementById('logoPieces'), ctx = cv.getContext('2d');
-  const pcs = [['L4',[0,0]],['T4',[3,1]],['O4',[7,0]],['S4',[10,1]],['I3',[14,0]]], c = 16;
-  pcs.forEach(([k,[ox,oy]]) => P2[k].forEach(([x,y]) => { ctx.fillStyle = COLORS[k]; ctx.fillRect(4 + (ox+x)*c, 8 + (oy+y)*c, c-1, c-1); }));
+}
+// 보석 (원작 점수 보석 느낌)
+function gemSVG(col){
+  return `<svg width="34" height="30" viewBox="0 0 34 30"><polygon points="7,2 27,2 33,10 17,28 1,10" fill="${col}" stroke="#22190f" stroke-width="2" stroke-linejoin="round"/><polygon points="7,2 12,10 17,2 22,10 27,2" fill="none" stroke="#22190f" stroke-width="1.4" stroke-linejoin="round"/><line x1="1" y1="10" x2="33" y2="10" stroke="#22190f" stroke-width="1.4"/><polygon points="9,4 12,9 6,9" fill="#fff" opacity=".55"/></svg>`;
+}
+// 첫 화면 그림: 해 질 녘 초원, 아카시아 나무, 기린, 모래시계, 퍼즐 판
+function titleScene(){
+  const ink = '#3a2414';
+  // 퍼즐 판 위 조각들 (한 칸 18)
+  const c = 16, bx = 448, by = 150;
+  const pcs = [['L4',[0,0]],['O4',[2,0]],['T4',[4,0]],['I3',[1,2]]];
+  let cells = '';
+  let mw = 0, mh = 0;
+  pcs.forEach(([k,[ox,oy]]) => P2[k].forEach(([x,y]) => { mw = Math.max(mw, ox+x+1); mh = Math.max(mh, oy+y+1); cells += `<rect x="${bx + 8 + (ox+x)*c}" y="${by + 8 + (oy+y)*c}" width="${c-1}" height="${c-1}" fill="${COLORS[k]}" stroke="${ink}" stroke-width="1"/>`; }));
+  return `<svg viewBox="0 0 600 260" xmlns="http://www.w3.org/2000/svg">
+    <rect width="600" height="260" fill="#f2a43a"/>
+    <circle cx="300" cy="150" r="92" fill="#ffd36b"/>
+    <path d="M0 150 Q80 128 170 146 T340 140 T600 136 V260 H0Z" fill="#d9822f"/>
+    <path d="M0 176 Q120 160 260 174 T600 168 V260 H0Z" fill="#b8642a"/>
+    <!-- 아카시아 나무 -->
+    <path d="M96 176 L102 112 L88 96 M102 112 L118 92 M100 130 L80 118" stroke="${ink}" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <ellipse cx="104" cy="88" rx="70" ry="15" fill="${ink}"/>
+    <ellipse cx="80" cy="78" rx="38" ry="10" fill="${ink}"/>
+    <ellipse cx="128" cy="76" rx="34" ry="9" fill="${ink}"/>
+    <!-- 기린 -->
+    <g fill="${ink}">
+      <path d="M200 176 L203 140 L198 138 L196 176 Z"/><path d="M228 176 L230 140 L225 139 L223 176 Z"/>
+      <path d="M210 176 L212 142 L207 141 L205 176 Z"/><path d="M236 176 L238 142 L233 141 L231 176 Z"/>
+      <path d="M194 146 Q196 128 214 128 L240 130 Q246 136 240 146 Z"/>
+      <path d="M232 134 L250 82 L258 84 L244 138 Z"/>
+      <path d="M248 84 L270 84 Q272 92 262 92 L252 94 Z"/>
+      <rect x="251" y="74" width="3" height="10"/><rect x="257" y="74" width="3" height="10"/>
+      <path d="M196 132 L188 150 L191 151 L199 136 Z"/>
+    </g>
+    <!-- 멀리 있는 작은 나무 -->
+    <rect x="408" y="132" width="5" height="22" fill="${ink}"/><ellipse cx="410" cy="130" rx="30" ry="8" fill="${ink}"/>
+    <!-- 풀 -->
+    <path d="M20 220 l6 -16 l4 16 l6 -12 l4 12 M150 236 l5 -14 l4 14 l6 -10 l3 10 M300 228 l6 -15 l4 15 l5 -11 l4 11 M560 230 l5 -14 l4 14 l6 -10 l3 10" stroke="${ink}" stroke-width="3" fill="none" stroke-linejoin="round"/>
+    <!-- 모래시계 -->
+    <g transform="translate(26 150) rotate(-6 22 37)">
+      <rect x="-4" y="0" width="52" height="8" rx="2" fill="#7a4a24" stroke="${ink}" stroke-width="2"/>
+      <rect x="-4" y="66" width="52" height="8" rx="2" fill="#7a4a24" stroke="${ink}" stroke-width="2"/>
+      <path d="M4 8 H40 Q40 30 24 37 Q40 44 40 66 H4 Q4 44 20 37 Q4 30 4 8 Z" fill="#fbf1d6" stroke="${ink}" stroke-width="2"/>
+      <path d="M10 18 H34 Q32 30 22 35 Q12 30 10 18 Z" fill="#e2b552"/>
+      <path d="M22 40 L22 58" stroke="#e2b552" stroke-width="2"/>
+      <path d="M8 64 Q22 50 36 64 Z" fill="#e2b552"/>
+    </g>
+    <!-- 퍼즐 판 -->
+    <g transform="rotate(-8 ${bx + 60} ${by + 40})">
+      <rect x="${bx}" y="${by}" width="${mw*c + 16}" height="${mh*c + 16}" rx="6" fill="#efe2c4" stroke="${ink}" stroke-width="3"/>
+      ${cells}
+    </g>
+  </svg>`;
 }
 function needFb(){ if(db) return true; modal(`<h2>온라인 설정이 필요해요</h2><p>파일 맨 위 FIREBASE_CONFIG를 확인해 주세요.</p><div class="row mt"><button class="btn" onclick="closeModal()">닫기</button></div>`); return false; }
 const seg = (id, opts, cur) => `<div class="seg mt" id="${id}">${opts.map(([v,t]) => `<button data-v="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
